@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Fireworks — Side / Dark Blue</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  html,body{height:100%}
+  body{margin:0;background:radial-gradient(circle at bottom, #0b0b18, #000);font-family:Inter, sans-serif;overflow:hidden;touch-action:none}
+  canvas{display:block}
+  .sidebar{position:fixed;left:16px;bottom:20px;display:flex;flex-direction:column;gap:12px;z-index:1000}
+  .btn{width:56px;height:56px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,0.06);color:#fff;font-size:20px;backdrop-filter:blur(6px)}
+  .btn.lamp{width:64px;height:64px;border-radius:999px;font-size:24px;background:linear-gradient(90deg,#ffcf5c,#ff7a18)}
+  .message{position:fixed;left:50%;top:16px;transform:translateX(-50%);background:rgba(255,255,255,0.08);padding:8px 14px;border-radius:10px}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="message" id="msg">Tap canvas to launch rockets — use left panel</div>
+<div class="sidebar" id="controls">
+  <div class="btn" data-type="rocket" title="Rocket">🚀</div>
+  <div class="btn" data-type="skyshot" title="Skyshot">🎆</div>
+  <div class="btn" data-type="ladi" title="Ladi">💣</div>
+  <div class="btn" data-type="chakri" title="Chakri">🌀</div>
+  <div class="btn lamp" id="deepak" title="Deepak">🪔</div>
+</div>
+
+<script>
+/* Same engine/logic as Combo 1 but controls positioned left side. */
+(function(){
+const canvas=document.getElementById('c'), ctx=canvas.getContext('2d');
+let W=innerWidth,H=innerHeight; canvas.width=W; canvas.height=H;
+const fireworks=[],particles=[];
+const random=(a,b)=>Math.random()*(b-a)+a; const GRAV=0.06;
+
+class Particle{constructor(x,y,c,vx,vy,s=2,dec=0.02,spark=false){this.x=x;this.y=y;this.color=c;this.vx=vx;this.vy=vy;this.size=s;this.alpha=1;this.decay=dec;this.spark=spark;this.trail=[];for(let i=0;i<5;i++)this.trail.push([x,y]);}
+update(){this.trail.pop();this.trail.unshift([this.x,this.y]);this.vx*=0.98;this.vy*=0.985;this.vy+=GRAV;this.x+=this.vx;this.y+=this.vy;this.alpha-=this.decay;}
+draw(){ctx.beginPath();const last=this.trail[this.trail.length-1];ctx.moveTo(last[0],last[1]);ctx.lineTo(this.x,this.y);ctx.strokeStyle=`hsla(${this.color},100%,70%,${this.alpha})`;ctx.lineWidth=this.size;ctx.lineCap='round';ctx.stroke(); if(this.spark&&Math.random()<0.2){ctx.beginPath();ctx.arc(this.x,this.y,random(0.6,1.6),0,Math.PI*2);ctx.fillStyle=`hsla(${this.color},100%,85%,${this.alpha})`;ctx.fill();}}}
+
+class Firework{constructor(sx,sy,tx,ty,col,opts={}){this.x=sx;this.y=sy;this.tx=tx;this.ty=ty;this.color=col;const ang=Math.atan2(ty-sy,tx-sx);this.vx=Math.cos(ang)*(opts.speed||7);this.vy=Math.sin(ang)*(opts.speed||7);this.trail=[];for(let i=0;i<6;i++)this.trail.push([sx,sy]);this.type=opts.type||'rocket';}
+update(i){this.trail.pop();this.trail.unshift([this.x,this.y]);this.x+=this.vx;this.y+=this.vy;this.vx*=0.995;this.vy*=0.995; if(Math.hypot(this.tx-this.x,this.ty-this.y)<12){this.explode();fireworks.splice(i,1);}}
+draw(){ctx.beginPath();const last=this.trail[this.trail.length-1];ctx.moveTo(last[0],last[1]);ctx.lineTo(this.x,this.y);ctx.strokeStyle=`hsl(${this.color},100%,65%)`;ctx.lineWidth=2;ctx.stroke();ctx.beginPath();ctx.arc(this.x,this.y,2,0,Math.PI*2);ctx.fillStyle=`hsl(${this.color},100%,70%)`;ctx.fill();}
+explode(){ if(this.type==='skyshot'){ for(let b=0;b<3;b++){const cx=this.x+random(-20,20), cy=this.y+random(-20,20); for(let i=0;i<40;i++){const ang=random(0,Math.PI*2), sp=random(1,8); particles.push(new Particle(cx,cy,this.color+random(-30,30),Math.cos(ang)*sp,Math.sin(ang)*sp,random(1,3),random(0.015,0.03),Math.random()>0.5));}}}
+else if(this.type==='ladi'){ for(let i=0;i<14;i++){const angle=random(-30,-150)*Math.PI/180; const speed=random(1.5,4); particles.push(new Particle(this.x+random(-6,6), this.y+random(-6,6), this.color+random(-30,30), Math.cos(angle)*speed, Math.sin(angle)*speed, random(1,2), random(0.02,0.04), true)); }}
+else { for(let i=0;i<70;i++){const ang=random(0,Math.PI*2),sp=random(1.5,9); particles.push(new Particle(this.x,this.y,this.color+random(-30,30),Math.cos(ang)*sp,Math.sin(ang)*sp,random(1,3),random(0.015,0.03), Math.random()>0.5));}} }
+}
+
+function resize(){W=innerWidth;H=innerHeight;canvas.width=W;canvas.height=H;}
+addEventListener('resize',resize);
+
+function spawn(type,x,y){const startX=W/2,startY=H,hue=random(0,360); if(type==='rocket')fireworks.push(new Firework(startX,startY,x,y,hue,{type:'rocket'})); else if(type==='skyshot')fireworks.push(new Firework(startX,startY,x,y,hue,{type:'skyshot'})); else if(type==='ladi'){for(let i=0;i<6;i++){const tx=x+random(-40,40),ty=y-random(40,140);fireworks.push(new Firework(startX,startY,tx,ty,hue,{type:'ladi'}))}} else if(type==='chakri'){fireworks.push(new Firework(x,y+6,x,y+6,hue,{type:'chakri'}))}}
+
+canvas.addEventListener('click', e => { spawn('rocket', e.clientX, e.clientY); });
+
+document.getElementById('controls').addEventListener('click', e => { const t=e.target.closest('.btn'); if(!t) return; const type=t.dataset.type; if(type) spawn(type, W/2, H*0.35); });
+
+const deepak=document.getElementById('deepak'); let used=false;
+deepak.addEventListener('click', ()=>{ if(used) return; used=true; fireworks.push(new Firework(W/2,H,W/2,H*0.16,random(0,360),{type:'skyshot'})); setTimeout(()=>formTextAt(W/2,H*0.16,"✨ HAPPY DIWALI ✨"),700); setTimeout(()=>used=false,2000); });
+
+function formTextAt(cx,cy,text){
+  const off=document.createElement('canvas'), o=off.getContext('2d'); off.width=Math.min(1200,W); off.height=200;
+  o.fillStyle='white'; o.font='bold 96px sans-serif'; o.textAlign='center'; o.textBaseline='middle'; o.fillText(text, off.width/2, off.height/2);
+  const img=o.getImageData(0,0,off.width,off.height).data; const step=6;
+  for(let y=0;y<off.height;y+=step) for(let x=0;x<off.width;x+=step){ const idx=(y*off.width+x)*4; if(img[idx+3]>128){ const tx=cx+(x-off.width/2); const ty=cy+(y-off.height/2); const ang=Math.atan2(ty-cy,tx-cx); const sp=random(2,8); particles.push(new Particle(cx+random(-6,6),cy+random(-6,6),random(0,360),Math.cos(ang)*sp,Math.sin(ang)*sp,random(1.2,3),random(0.006,0.02),true)); }}
+}
+
+function loop(){ requestAnimationFrame(loop); ctx.fillStyle='rgba(10,10,20,0.18)'; ctx.fillRect(0,0,W,H);
+for(let i=fireworks.length-1;i>=0;i--){ fireworks[i].update(i); fireworks[i].draw(); }
+for(let i=particles.length-1;i>=0;i--){ particles[i].update(); particles[i].draw(); if(particles[i].alpha<=0.03)particles.splice(i,1); } }
+loop();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Fireworks Generator ✨</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background: radial-gradient(circle at bottom, #0b0b18, #000);
+            font-family: 'Inter', sans-serif;
+            touch-action: none;
+        }
+        canvas {
+            display: block;
+            cursor: crosshair;
+        }
+        .message-box {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 1rem 2rem;
+            background-color: rgba(255, 255, 255, 0.15);
+            color: #fff;
+            font-weight: 500;
+            border-radius: 12px;
+            box-shadow: 0 0 15px rgba(255,255,255,0.2);
+            z-index: 1000;
+            opacity: 0;
+            transition: opacity 0.5s ease;
+        }
+        .message-box.visible {
+            opacity: 1;
+        }
+    </style>
+</head>
+<body class="w-screen h-screen">
+
+    <canvas id="fireworksCanvas"></canvas>
+
+    <div id="messageBox" class="message-box">
+        Tap or click anywhere to launch a firework!
+    </div>
+
+    <script>
+        const canvas = document.getElementById('fireworksCanvas');
+        const ctx = canvas.getContext('2d');
+        const fireworks = [];
+        const particles = [];
+        let hue = 120;
+        const GRAVITY = 0.06;
+        const EXPLOSION_COUNT = 60;
+        const random = (min, max) => Math.random() * (max - min) + min;
+
+        class Particle {
+            constructor(x, y, color, angle, speed, sparkle = false) {
+                this.x = x;
+                this.y = y;
+                this.color = color;
+                this.vx = Math.cos(angle) * speed;
+                this.vy = Math.sin(angle) * speed;
+                this.friction = 0.95;
+                this.gravity = GRAVITY;
+                this.alpha = 1;
+                this.decay = random(0.015, 0.03);
+                this.coordinates = [];
+                this.sparkle = sparkle;
+                this.size = random(1, 3);
+                while (this.coordinates.length < 5) {
+                    this.coordinates.push([this.x, this.y]);
+                }
+            }
+            update() {
+                this.coordinates.pop();
+                this.coordinates.unshift([this.x, this.y]);
+                this.vx *= this.friction;
+                this.vy *= this.friction;
+                this.vy += this.gravity;
+                this.x += this.vx;
+                this.y += this.vy;
+                this.alpha -= this.decay;
+            }
+            draw() {
+                ctx.beginPath();
+                const last = this.coordinates[this.coordinates.length - 1];
+                ctx.moveTo(last[0], last[1]);
+                ctx.lineTo(this.x, this.y);
+                ctx.strokeStyle = `hsla(${this.color}, 100%, 75%, ${this.alpha})`;
+                ctx.lineWidth = this.size;
+                ctx.stroke();
+
+                // sparkle effect
+                if (this.sparkle && Math.random() < 0.2) {
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y, random(0.5, 1.5), 0, Math.PI * 2);
+                    ctx.fillStyle = `hsla(${this.color}, 100%, 80%, ${this.alpha})`;
+                    ctx.fill();
+                }
+            }
+        }
+
+        class Firework {
+            constructor(sx, sy, tx, ty) {
+                this.x = sx;
+                this.y = sy;
+                this.sx = sx;
+                this.sy = sy;
+                this.tx = tx;
+                this.ty = ty;
+                const angle = Math.atan2(ty - sy, tx - sx);
+                this.vx = Math.cos(angle) * 6;
+                this.vy = Math.sin(angle) * 6;
+                this.color = hue;
+                this.trail = [];
+                this.distanceToTarget = Math.hypot(tx - sx, ty - sy);
+                this.traveled = 0;
+            }
+            update(index) {
+                this.trail.unshift([this.x, this.y]);
+                if (this.trail.length > 5) this.trail.pop();
+                this.x += this.vx;
+                this.y += this.vy;
+                this.vx *= 0.99;
+                this.vy *= 0.99;
+                const dist = Math.hypot(this.tx - this.x, this.ty - this.y);
+                if (dist < 10) {
+                    this.explode();
+                    fireworks.splice(index, 1);
+                }
+            }
+            draw() {
+                ctx.beginPath();
+                const last = this.trail[this.trail.length - 1];
+                ctx.moveTo(last[0], last[1]);
+                ctx.lineTo(this.x, this.y);
+                ctx.strokeStyle = `hsl(${this.color}, 100%, 75%)`;
+                ctx.lineWidth = 2;
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, 2, 0, Math.PI * 2);
+                ctx.fillStyle = `hsl(${this.color}, 100%, 75%)`;
+                ctx.fill();
+            }
+            explode() {
+                flashScreen();
+                for (let i = 0; i < EXPLOSION_COUNT; i++) {
+                    const angle = random(0, Math.PI * 2);
+                    const speed = random(2, 10);
+                    const sparkle = Math.random() > 0.5;
+                    particles.push(new Particle(this.x, this.y, this.color + random(-20, 20), angle, speed, sparkle));
+                }
+            }
+        }
+
+        function flashScreen() {
+            ctx.save();
+            ctx.fillStyle = 'rgba(255,255,255,0.2)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.restore();
+        }
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            showMessage("Canvas resized. Tap or click to launch!", 1000);
+        }
+
+        function createFirework(event) {
+            let clientX, clientY;
+            if (event.touches) {
+                clientX = event.touches[0].clientX;
+                clientY = event.touches[0].clientY;
+            } else {
+                clientX = event.clientX;
+                clientY = event.clientY;
+            }
+            const startX = canvas.width / 2;
+            const startY = canvas.height;
+            const targetX = clientX;
+            const targetY = clientY;
+            if (targetY > canvas.height * 0.9) return;
+            hue = (hue + random(20, 40)) % 360;
+            fireworks.push(new Firework(startX, startY, targetX, targetY));
+        }
+
+        function showMessage(text, duration = 2000) {
+            const box = document.getElementById('messageBox');
+            box.textContent = text;
+            box.classList.add('visible');
+            setTimeout(() => box.classList.remove('visible'), duration);
+        }
+
+        function loop() {
+            requestAnimationFrame(loop);
+            ctx.fillStyle = 'rgba(10, 10, 20, 0.2)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            for (let i = fireworks.length - 1; i >= 0; i--) {
+                fireworks[i].update(i);
+                fireworks[i].draw();
+            }
+            for (let i = particles.length - 1; i >= 0; i--) {
+                particles[i].update();
+                particles[i].draw();
+                if (particles[i].alpha <= 0.05) particles.splice(i, 1);
+            }
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+        window.addEventListener('load', () => {
+            resizeCanvas();
+            loop();
+            showMessage("Tap or click anywhere to launch a firework!", 3000);
+        });
+
+        canvas.addEventListener('click', createFirework);
+        canvas.addEventListener('touchstart', e => { e.preventDefault(); createFirework(e); });
+        canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+        // initial demo launch
+        setTimeout(() => {
+            hue = random(0, 360);
+            fireworks.push(
+                new Firework(canvas.width / 2, canvas.height, random(canvas.width * 0.3, canvas.width * 0.7), random(canvas.height * 0.1, canvas.height * 0.4))
+            );
+        }, 800);
+    </script>
+</body>
+</html>
